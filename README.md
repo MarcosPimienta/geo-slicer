@@ -1,0 +1,72 @@
+# GeoSlicer
+
+Checkpoint 1 covers the Cesium viewer lifecycle and camera controls. Clipping, measurement and feature selection are planned for later checkpoints.
+
+## Run locally
+
+Use Node 22.12+ (tested with Node 24), npm and a WebGL 2 browser.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Wait for **Scene ready**, drag to orbit, zoom in and reset the camera. Run `npm run build` to check TypeScript and build the production app. Use `npm run preview` to serve that build at the site root.
+
+## Trace one click
+
+Start with the **Zoom in** button in [App.tsx](src/App.tsx). Its click calls
+`zoom(1)` in [useCesiumViewer.ts](src/useCesiumViewer.ts). That function
+reads the current viewer from a ref and moves the camera toward the district.
+Cesium renders the changed view. The button never calls a React state setter.
+
+Now compare that with loading. The tileLoad callback calls setStatus, which
+makes React update the badge and remove the loading message. The existing
+viewer survives that render. This is the distinction to remember when adding
+sliders. The GPU scene needs each plane change. React only needs values that
+affect its UI, such as the active tool or a pinned distance. With explicit
+rendering enabled, request a frame after changing a plane.
+
+## Why an effect?
+
+1. [main.tsx](src/main.tsx) mounts React in StrictMode. React creates the empty viewport div and assigns the container ref.
+2. The effect creates a Viewer inside that div. Cesium manages the canvas, camera, WebGL resources and input listeners.
+3. fromUrl reads the tileset manifest. Adding the tileset to scene.primitives lets Cesium request visible geometry. For this single-tile sample, the first tileLoad means the district is available.
+4. Cleanup clears the ref and destroys the viewer, including attached primitives.
+
+**What if the request finishes after unmount?** In development StrictMode can
+run setup A, cleanup A, then setup B. A late response for A might see B in
+viewerRef.current. Checking the viewer captured by A instead lets us discard
+its unattached tileset safely. This handles a late result without cancelling
+the underlying HTTP request.
+
+## The scene
+
+The bundled [manifest](public/district/tileset.json) places a synthetic
+640 m square site near San Francisco using a local east, north, up frame.
+The buildings are fictional. No ion account, API key or imagery service is
+needed. The sidebar describes this fixed sample. A single tile is convenient
+for reproducible tests but does not exercise streaming between levels of detail.
+
+The optional [generator](scripts/district.mjs) writes the manifest and binary
+with `node scripts/district.mjs`. Feature 0 represents the site. IDs 1–196
+carry name, height in metres and use. You can skip the binary packing code
+when learning the viewer.
+
+**Debugging example.** Our first manifest assigned zero geometric error to
+the entire tileset. Cesium could skip the district because omitting it had
+zero estimated screen error. The manifest now assigns 650 m to the tileset
+and zero to its only leaf, which has no finer replacement. A loaded manifest
+and a rendered tile are separate milestones.
+
+[vite.config.ts](vite.config.ts) copies Cesium's runtime files to /cesium/.
+The npm overrides keep widgets on the same engine version and retain the
+zip.js import path used by this Cesium release.
+
+## Practice before the interview
+
+Change the home range from 930 to 1200 metres. Predict the result before
+saving. The site should look smaller because the camera moved farther away.
+Restore 930. Then explain why changing the badge text cannot reset the camera.
+The setup effect has an empty dependency list, so ordinary React updates
+leave the mounted viewer in place.
