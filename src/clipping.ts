@@ -53,12 +53,19 @@ export function attachClipping(viewer: Viewer, tiles: Cesium3DTileset) {
     },
   })
 
-  return (cut: Cut) => {
+  let measuring = false
+  function setMeasuring(value: boolean) {
+    measuring = value
+    guide.show = collection.enabled && !measuring
+    viewer.scene.requestRender()
+  }
+
+  function apply(cut: Cut) {
     const { normal, distance } = sectionGeometry(cut)
     plane.normal = normal
     plane.distance = distance
     collection.enabled = cut.enabled
-    guide.show = cut.enabled
+    guide.show = cut.enabled && !measuring
 
     // The guide uses coordinates relative to its own center, 85 m above the site.
     Cartesian3.clone(normal, guidePlane.normal)
@@ -66,4 +73,5 @@ export function attachClipping(viewer: Viewer, tiles: Cesium3DTileset) {
     size.y = cut.axis === 'Z' ? 700 : 200
     viewer.scene.requestRender()
   }
+  return { apply, setMeasuring }
 }

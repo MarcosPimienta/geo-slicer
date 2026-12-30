@@ -4,6 +4,7 @@ import {
   Math as CesiumMath, Viewer,
 } from 'cesium'
 
+import { attachMeasurement, type MeasurementState } from './measurement'
 import { attachClipping, type Cut } from './clipping'
 
 function home(viewer: Viewer) {
@@ -15,6 +16,9 @@ function home(viewer: Viewer) {
 
 export function useCesiumViewer() {
   const container = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLCanvasElement>(null)
+  const tool = useRef<ReturnType<typeof attachMeasurement> | null>(null)
+  const [measurement, setMeasurement] = useState<MeasurementState>({ mode: 'off', pins: [] })
   const viewerRef = useRef<Viewer | null>(null)
   const clipping = useRef<((cut: Cut) => void) | null>(null)
   const [status, setStatus] = useState<'Loading' | 'Ready' | 'Error'>('Loading')
@@ -57,12 +61,16 @@ export function useCesiumViewer() {
       tiles.tileFailed.addEventListener(fail)
       tiles.tileLoad.addEventListener(() => setStatus('Ready'))
       viewer.scene.primitives.add(tiles)
-      clipping.current = attachClipping(viewer, tiles)
+      const section = attachClipping(viewer, tiles)
+      clipping.current = section.apply
+      tool.current = attachMeasurement(viewer, tiles, overlay.current!, setMeasurement, section.setMeasuring)
       viewer.scene.requestRender()
     }
     load().catch(fail)
 
     return () => {
+      tool.current?.destroy()
+      tool.current = null
       clipping.current = null
       viewerRef.current = null
       viewer.destroy() // also destroys the tileset once owned by the scene
@@ -78,5 +86,5 @@ export function useCesiumViewer() {
     if (viewer) viewer.camera.zoomIn(direction * Cartesian3.magnitude(viewer.camera.position) * .18)
   }
 
-  return { container, status, resetView, zoom, clipping }
+  return { container, overlay, tool, measurement, status, resetView, zoom, clipping }
 }

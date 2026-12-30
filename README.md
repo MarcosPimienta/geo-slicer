@@ -1,6 +1,23 @@
 # GeoSlicer
 
-Checkpoint 2 adds interactive clipping to the Cesium viewer. Measurement and feature selection are planned for later checkpoints.
+Checkpoint 3 adds point-to-point measurement to the clipping viewer. Feature selection is planned separately.
+
+## Measure a 3D distance
+
+Select **Point-to-point**, click a visible roof or street, move to preview and click again to pin. Repeat for more segments. **Esc** cancels the current segment or exits when no segment is in progress. **Done** keeps the pins. Remove a single row or use **Clear all**. Pins last until the page reloads.
+
+Drag either cyan endpoint to edit a pinned segment, even after selecting **Done**. Finish or cancel any new segment first. Distance and signed height preview on the canvas during the drag. Releasing on a valid surface updates the same sidebar entry. Escape or an invalid drop preserves the original. The controller captures pointer input on the handles before Cesium can start orbiting the camera.
+
+The orange guide hides while measuring or dragging because the guide itself can interfere with depth picking. The actual clipping plane stays active. Pinned annotations stay visible even if a building later obscures a point or you move the cut.
+
+### Trace a click through the code
+
+1. [useCesiumViewer.ts](src/useCesiumViewer.ts) attaches one measurement handler per viewer and disposes it before viewer teardown.
+2. [measurement.ts](src/measurement.ts) uses scene.pickPosition to reconstruct the visible 3D world point from a pixel and its rendered depth. A camera ray alone gives a direction without a distance. Depth supplies the missing information. This method depends on depth buffer support, pixel resolution and the rendered geometry. Two decimal places are display precision, not a survey accuracy guarantee.
+3. Cartesian3.distance computes straight-line length in metres. For signed height, subtract the endpoints and rotate the displacement into the district's local frame with multiplyByPointAsVector. The displacement has W = 0, so translation drops out. Its local Z is the height change.
+4. The preview reads at most once per animation frame. The controller projects world endpoints onto a transparent canvas after Cesium renders. This keeps annotations out of the depth buffer. [App.tsx](src/App.tsx) receives pinned measurements and tool status without React updates on each pointer move.
+
+Run `npm test` to verify clipping and measurement. One test uses a 3 m east, 4 m north and 12 m up displacement. The straight-line distance should be 13 m, and reversing the endpoints should reverse only the signed height.
 
 ## Try a section
 

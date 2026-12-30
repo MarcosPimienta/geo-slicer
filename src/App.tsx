@@ -1,9 +1,11 @@
 import { ClippingPanel } from './ClippingPanel'
-import { Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
+import { Ruler, Trash2, X, Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
 import { useCesiumViewer } from './useCesiumViewer'
 
 export default function App() {
-  const { container, status, resetView, zoom, clipping } = useCesiumViewer()
+  const { container, overlay, tool, measurement, status, resetView, zoom, clipping } = useCesiumViewer()
+  const { mode, pins, error, editing } = measurement
+  const active = mode === 'start' || mode === 'end'
   return (
     <main>
       <header>
@@ -12,6 +14,32 @@ export default function App() {
         <span role="status" className={'status ' + status}>{status === 'Ready' ? 'Scene ready' : status}</span>
       </header>
       <aside>
+        <section className="measure">
+          <button className="measure-toggle" aria-pressed={active}
+            disabled={status !== 'Ready' || mode === 'unavailable'}
+            onClick={() => tool.current?.toggle()}>
+            <Ruler size={18}/>Point-to-point
+            <span>{active ? 'Done' : 'Measure'}</span>
+          </button>
+          {active && <small>Clipping guide hidden while measuring</small>}
+          {mode === 'unavailable' && <small>Depth picking is unavailable in this browser.</small>}
+          {pins.length > 0 && <>
+            <div className="pin-header">Pinned ({pins.length})
+              <button onClick={() => tool.current?.remove()}><Trash2 size={13}/>Clear all</button>
+            </div>
+            <small>Drag a cyan endpoint to edit.</small>
+            <ol>
+              {pins.map(pin => <li key={pin.id}>
+                <span>#{pin.id}</span>
+                <div>{pin.distance.toFixed(2)} m
+                  <small>Δ height {pin.rise > 0 ? '+' : ''}{pin.rise.toFixed(2)} m</small>
+                </div>
+                <button aria-label={'Remove measurement ' + pin.id}
+                  onClick={() => tool.current?.remove(pin.id)}><X size={15}/></button>
+              </li>)}
+            </ol>
+          </>}
+        </section>
         <ClippingPanel disabled={status !== 'Ready'} apply={cut => clipping.current?.(cut)} />
         <h2><Boxes size={16}/>Scene</h2>
         <section>
@@ -31,7 +59,14 @@ export default function App() {
         </dl>
       </aside>
       <article>
-        <div className="viewport" ref={container}/>
+        <div className={active ? 'viewport picking' : 'viewport'} ref={container}/>
+        <canvas className="overlay" ref={overlay} aria-hidden="true"/>
+        {editing ? <div className="hint" role="status">
+          Moving #{editing} · Release on a surface<span>Esc to cancel</span>
+        </div> : active && <div className="hint" role="status">
+          {error ?? (mode === 'start' ? 'Pick a start point' : 'Pick an endpoint')}
+          <span>Esc {mode === 'start' ? 'to exit' : 'to cancel'}</span>
+        </div>}
         <nav>
           <button title="Reset camera" aria-label="Reset camera" onClick={resetView}><Scan/></button>
           <button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1)}><Plus/></button>
