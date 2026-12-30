@@ -1,8 +1,9 @@
+import { ClippingPanel } from './ClippingPanel'
 import { Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
 import { useCesiumViewer } from './useCesiumViewer'
 
 export default function App() {
-  const { container, status, resetView, zoom } = useCesiumViewer()
+  const { container, status, resetView, zoom, clipping } = useCesiumViewer()
   return (
     <main>
       <header>
@@ -11,6 +12,7 @@ export default function App() {
         <span role="status" className={'status ' + status}>{status === 'Ready' ? 'Scene ready' : status}</span>
       </header>
       <aside>
+        <ClippingPanel disabled={status !== 'Ready'} apply={cut => clipping.current?.(cut)} />
         <h2><Boxes size={16}/>Scene</h2>
         <section>
           <div className="title"><Box size={20}/>Central District</div>

@@ -1,6 +1,20 @@
 # GeoSlicer
 
-Checkpoint 1 covers the Cesium viewer lifecycle and camera controls. Clipping, measurement and feature selection are planned for later checkpoints.
+Checkpoint 2 adds interactive clipping to the Cesium viewer. Measurement and feature selection are planned for later checkpoints.
+
+## Try a section
+
+Enable **Clipping plane**. Select **Z · Up** to cut off the rooftops at 60 m
+above the site origin. Uncheck **Invert cut** to isolate the upper floors.
+Switch to **X · East** or **Y · North** for a vertical cross-section.
+Reset restores the selected axis defaults. Switching clipping off preserves the settings.
+
+1. [ClippingPanel.tsx](src/ClippingPanel.tsx) stores drag values in a ref. Each input event updates the readouts and calls the controller directly. React handles the switches and axis buttons.
+2. [useCesiumViewer.ts](src/useCesiumViewer.ts) attaches one controller after loading the tileset and clears its ref on teardown.
+3. [clipping.ts](src/clipping.ts) rotates a unit normal around a point on the selected axis. For X at 50 m that point is (50, 0, 0). The plane must pass through it, so distance equals the negative dot product of the normal and that point. At a 90° rotation the selected axis lies in the plane, so moving the pivot along that axis leaves the cut unchanged.
+4. The controller updates the existing plane and requests a frame. The orange entity is a finite visual guide. The tileset shader clips the entire half-space, leaving the source geometry intact. The guide uses the same orientation as the district, with its center raised 85 m to cover the towers. Its plane distance includes that translation.
+
+Run `npm test` to check the 50 m and 60 m examples, rotation and inversion.
 
 ## Run locally
 

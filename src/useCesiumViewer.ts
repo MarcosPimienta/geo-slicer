@@ -4,6 +4,8 @@ import {
   Math as CesiumMath, Viewer,
 } from 'cesium'
 
+import { attachClipping, type Cut } from './clipping'
+
 function home(viewer: Viewer) {
   viewer.camera.lookAt(
     Cartesian3.fromDegrees(-122.4, 37.79, 30),
@@ -14,6 +16,7 @@ function home(viewer: Viewer) {
 export function useCesiumViewer() {
   const container = useRef<HTMLDivElement>(null)
   const viewerRef = useRef<Viewer | null>(null)
+  const clipping = useRef<((cut: Cut) => void) | null>(null)
   const [status, setStatus] = useState<'Loading' | 'Ready' | 'Error'>('Loading')
 
   useEffect(() => {
@@ -54,11 +57,13 @@ export function useCesiumViewer() {
       tiles.tileFailed.addEventListener(fail)
       tiles.tileLoad.addEventListener(() => setStatus('Ready'))
       viewer.scene.primitives.add(tiles)
+      clipping.current = attachClipping(viewer, tiles)
       viewer.scene.requestRender()
     }
     load().catch(fail)
 
     return () => {
+      clipping.current = null
       viewerRef.current = null
       viewer.destroy() // also destroys the tileset once owned by the scene
     }
@@ -73,5 +78,5 @@ export function useCesiumViewer() {
     if (viewer) viewer.camera.zoomIn(direction * Cartesian3.magnitude(viewer.camera.position) * .18)
   }
 
-  return { container, status, resetView, zoom }
+  return { container, status, resetView, zoom, clipping }
 }
