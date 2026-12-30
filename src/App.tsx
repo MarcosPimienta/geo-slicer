@@ -1,9 +1,9 @@
 import { ClippingPanel } from './ClippingPanel'
-import { Ruler, Trash2, X, Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
+import { Building2, Ruler, Trash2, X, Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
 import { useCesiumViewer } from './useCesiumViewer'
 
 export default function App() {
-  const { container, overlay, tool, measurement, status, resetView, zoom, clipping } = useCesiumViewer()
+  const { building, clearSelection, container, overlay, tool, measurement, status, resetView, zoom, clipping } = useCesiumViewer()
   const { mode, pins, error, editing } = measurement
   const active = mode === 'start' || mode === 'end'
   return (
@@ -14,6 +14,17 @@ export default function App() {
         <span role="status" className={'status ' + status}>{status === 'Ready' ? 'Scene ready' : status}</span>
       </header>
       <aside>
+        <section className="inspector" aria-label="Building inspector" aria-live="polite">
+          <div className="title">
+            <Building2 size={18}/>{building?.name ?? 'Building inspector'}
+            {building && <button aria-label="Clear selection" onClick={clearSelection}><X size={15}/></button>}
+          </div>
+          {building ? <dl>
+            <dt>Feature ID</dt><dd>#{building.id}</dd>
+            <dt>Use</dt><dd>{building.use}</dd>
+            <dt>Height</dt><dd>{building.height === null ? 'Unknown' : building.height + ' m'}</dd>
+          </dl> : <small>{active ? 'Select Done to inspect buildings.' : 'Click a building to view its details.'}</small>}
+        </section>
         <section className="measure">
           <button className="measure-toggle" aria-pressed={active}
             disabled={status !== 'Ready' || mode === 'unavailable'}

@@ -4,6 +4,7 @@ import {
   Math as CesiumMath, Viewer,
 } from 'cesium'
 
+import { attachInspection, type Building } from './inspection'
 import { attachMeasurement, type MeasurementState } from './measurement'
 import { attachClipping, type Cut } from './clipping'
 
@@ -17,6 +18,8 @@ function home(viewer: Viewer) {
 export function useCesiumViewer() {
   const container = useRef<HTMLDivElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
+  const inspector = useRef<ReturnType<typeof attachInspection> | null>(null)
+  const [building, setBuilding] = useState<Building | null>(null)
   const tool = useRef<ReturnType<typeof attachMeasurement> | null>(null)
   const [measurement, setMeasurement] = useState<MeasurementState>({ mode: 'off', pins: [] })
   const viewerRef = useRef<Viewer | null>(null)
@@ -63,7 +66,11 @@ export function useCesiumViewer() {
       viewer.scene.primitives.add(tiles)
       const section = attachClipping(viewer, tiles)
       clipping.current = section.apply
-      tool.current = attachMeasurement(viewer, tiles, overlay.current!, setMeasurement, section.setMeasuring)
+      const inspection = attachInspection(viewer.scene, tiles, setBuilding)
+      inspector.current = inspection
+      tool.current = attachMeasurement(
+        viewer, tiles, overlay.current!, setMeasurement, section.setMeasuring, inspection,
+      )
       viewer.scene.requestRender()
     }
     load().catch(fail)
@@ -71,6 +78,8 @@ export function useCesiumViewer() {
     return () => {
       tool.current?.destroy()
       tool.current = null
+      inspector.current?.destroy()
+      inspector.current = null
       clipping.current = null
       viewerRef.current = null
       viewer.destroy() // also destroys the tileset once owned by the scene
@@ -86,5 +95,9 @@ export function useCesiumViewer() {
     if (viewer) viewer.camera.zoomIn(direction * Cartesian3.magnitude(viewer.camera.position) * .18)
   }
 
-  return { container, overlay, tool, measurement, status, resetView, zoom, clipping }
+  function clearSelection() {
+    inspector.current?.clear()
+  }
+
+  return { building, clearSelection, container, overlay, tool, measurement, status, resetView, zoom, clipping }
 }

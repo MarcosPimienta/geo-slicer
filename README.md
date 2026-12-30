@@ -1,6 +1,14 @@
 # GeoSlicer
 
-Checkpoint 3 adds point-to-point measurement to the clipping viewer. Feature selection is planned separately.
+Checkpoint 4 combines building inspection, clipping and point-to-point measurement.
+
+## Inspect a building
+
+Click a building to highlight it in green and see its name, feature ID, use and height. Select another building to move the highlight. Click the street, empty space or the close button to clear it. Escape also clears selection when measurement is off.
+
+The shared click handler routes clicks to inspection by default. While measuring, clicks place points and the selected building stays highlighted. Select **Done** to resume inspection.
+
+[inspection.ts](src/inspection.ts) uses scene.pick to identify the feature at a pixel. When the orange guide is in front, scene.drillPick looks behind it. The controller reads the tile's name, use and height with getProperty and sends a plain snapshot to React. Height is a stored attribute in metres, so moving the cut does not change it. Feature ID zero represents the ground in this synthetic district. IDs are local to the tile. The controller releases the selection when its tile unloads.
 
 ## Measure a 3D distance
 

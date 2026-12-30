@@ -36,6 +36,7 @@ export type MeasurementState = {
 export function attachMeasurement(
   viewer: Viewer, tiles: Cesium3DTileset, overlay: HTMLCanvasElement,
   publish: (state: MeasurementState) => void, setMeasuring: (active: boolean) => void,
+  inspection: { inspect: (position: Cartesian2) => void; clear: () => void },
 ) {
   const { scene } = viewer
   const context = overlay.getContext('2d')!
@@ -83,7 +84,7 @@ export function attachMeasurement(
   }
 
   function click({ position }: { position: Cartesian2 }) {
-    if (!active) return
+    if (!active) return inspection.inspect(position)
     const point = surface(position)
     if (!point) return sync('Click a visible building or street.')
     if (!start) {
@@ -115,7 +116,8 @@ export function attachMeasurement(
 
   function escape(event: KeyboardEvent) {
     if (drag && event.key === 'Escape') return finishDrag()
-    if (!active || event.key !== 'Escape') return
+    if (event.key !== 'Escape') return
+    if (!active) return inspection.clear()
     if (start) {
       cancelDraft()
       sync()
