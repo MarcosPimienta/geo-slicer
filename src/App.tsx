@@ -1,5 +1,5 @@
 import { ClippingPanel } from './ClippingPanel'
-import { Building2, Ruler, Trash2, X, Box, Boxes, Layers3, Minus, Mouse, Plus, RotateCcw, Scan } from 'lucide-react'
+import { Building2, Ruler, Trash2, X, Box, Layers3, Minus, Mouse, Plus, Scan } from 'lucide-react'
 import { useCesiumViewer } from './useCesiumViewer'
 
 export default function App() {
@@ -14,7 +14,11 @@ export default function App() {
         <span role="status" className={'status ' + status}>{status === 'Ready' ? 'Scene ready' : status}</span>
       </header>
       <aside>
-        <section className="inspector" aria-label="Building inspector" aria-live="polite">
+        <div className="site">
+          <Box size={20}/>
+          <div>Central District<small>Local 3D Tiles · 196 buildings</small></div>
+        </div>
+        <section className="inspector" data-selected={!!building} aria-label="Building inspector" aria-live="polite">
           <div className="title">
             <Building2 size={18}/>{building?.name ?? 'Building inspector'}
             {building && <button aria-label="Clear selection" onClick={clearSelection}><X size={15}/></button>}
@@ -32,7 +36,7 @@ export default function App() {
             <Ruler size={18}/>Point-to-point
             <span>{active ? 'Done' : 'Measure'}</span>
           </button>
-          {active && <small>Clipping guide hidden while measuring</small>}
+          {active && <small>Click two surfaces to pin a distance.</small>}
           {mode === 'unavailable' && <small>Depth picking is unavailable in this browser.</small>}
           {pins.length > 0 && <>
             <div className="pin-header">Pinned ({pins.length})
@@ -52,22 +56,7 @@ export default function App() {
           </>}
         </section>
         <ClippingPanel disabled={status !== 'Ready'} apply={cut => clipping.current?.(cut)} />
-        <h2><Boxes size={16}/>Scene</h2>
-        <section>
-          <div className="title"><Box size={20}/>Central District</div>
-          <dl>
-            <dt>Source</dt><dd>Local sample</dd>
-            <dt>Format</dt><dd>3D Tiles</dd>
-            <dt>Buildings</dt><dd>196</dd>
-            <dt>Units</dt><dd>Metres</dd>
-          </dl>
-        </section>
-        <h2><Mouse size={16}/>Navigation</h2>
-        <dl>
-          <dt>Orbit</dt><dd>Drag</dd>
-          <dt>Zoom</dt><dd>Scroll</dd>
-          <dt>Reset view</dt><dd> <button onClick={resetView}>Reset <RotateCcw size={13}/></button></dd>
-        </dl>
+        <div className="navigation"><Mouse size={15}/> Drag to orbit · Scroll to zoom</div>
       </aside>
       <article>
         <div className={active ? 'viewport picking' : 'viewport'} ref={container}/>
@@ -78,7 +67,7 @@ export default function App() {
           {error ?? (mode === 'start' ? 'Pick a start point' : 'Pick an endpoint')}
           <span>Esc {mode === 'start' ? 'to exit' : 'to cancel'}</span>
         </div>}
-        <nav>
+        <nav aria-label="Camera controls">
           <button title="Reset camera" aria-label="Reset camera" onClick={resetView}><Scan/></button>
           <button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1)}><Plus/></button>
           <button title="Zoom out" aria-label="Zoom out" onClick={()=>zoom(-1)}><Minus/></button>

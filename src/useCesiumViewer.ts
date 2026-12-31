@@ -9,9 +9,12 @@ import { attachMeasurement, type MeasurementState } from './measurement'
 import { attachClipping, type Cut } from './clipping'
 
 function home(viewer: Viewer) {
+  // A perspective camera uses its longest dimension for the field of view.
+  const aspect = viewer.canvas.clientWidth / Math.max(1, viewer.canvas.clientHeight)
+  const range = Math.max(995, 870 / Math.max(aspect, .4), 440 + aspect * 395)
   viewer.camera.lookAt(
-    Cartesian3.fromDegrees(-122.4, 37.79, 30),
-    new HeadingPitchRange(CesiumMath.toRadians(-34), CesiumMath.toRadians(-34), 930),
+    Cartesian3.fromDegrees(-122.4, 37.79, -65),
+    new HeadingPitchRange(CesiumMath.toRadians(-34), CesiumMath.toRadians(-34), range),
   )
 }
 

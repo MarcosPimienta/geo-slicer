@@ -40,7 +40,7 @@ export function ClippingPanel({ disabled, apply }: Props) {
             update({ enabled: e.target.checked })
           }}/>
       </label>
-      <fieldset disabled={!enabled}>
+      <fieldset aria-label="Section settings" disabled={!enabled}>
         <div className="axes">
           {(['X', 'Y', 'Z'] as const).map(a =>
             <button key={a} aria-pressed={axis === a} onClick={() => selectAxis(a)}>
