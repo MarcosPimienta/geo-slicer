@@ -4,6 +4,7 @@ import { initialCut, type Axis, type Cut } from './clipping'
 
 type Props = { disabled: boolean; apply: (cut: Cut) => void }
 
+/** Keep switches and axis selection in React, and slider positions in a ref. */
 export function ClippingPanel({ disabled, apply }: Props) {
   const cut = useRef({ ...initialCut })
   const [enabled, setEnabled] = useState(false)
@@ -14,6 +15,7 @@ export function ClippingPanel({ disabled, apply }: Props) {
   const metres = useRef<HTMLOutputElement>(null)
   const degrees = useRef<HTMLOutputElement>(null)
 
+  // Update the readouts and plane without re-rendering React on every slider event.
   function update(change: Partial<Cut>) {
     Object.assign(cut.current, change)
     metres.current!.value = cut.current.offset + ' m'
@@ -21,6 +23,7 @@ export function ClippingPanel({ disabled, apply }: Props) {
     apply(cut.current)
   }
 
+  // Reset rotation and inversion, starting a horizontal cut at 60 metres.
   function selectAxis(next: Axis) {
     const height = next === 'Z' ? 60 : 0
     setAxis(next)

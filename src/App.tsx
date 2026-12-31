@@ -2,6 +2,7 @@ import { ClippingPanel } from './ClippingPanel'
 import { Building2, Ruler, Trash2, X, Box, Layers3, Minus, Mouse, Plus, Scan } from 'lucide-react'
 import { useCesiumViewer } from './useCesiumViewer'
 
+/** React displays tool results and sends user actions to the Cesium controllers. */
 export default function App() {
   const { building, clearSelection, container, overlay, tool, measurement, status, resetView, zoom, clipping } = useCesiumViewer()
   const { mode, pins, error, editing } = measurement

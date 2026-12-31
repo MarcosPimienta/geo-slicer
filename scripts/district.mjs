@@ -2,12 +2,14 @@
 import { writeFileSync } from 'node:fs'
 import { Cartesian3, Matrix4, Transforms } from 'cesium'
 
+// A fixed seed gives every run the same buildings and measurements.
 let seed = 42
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
 const positions = [], colors = [], ids = [], indices = []
 const properties = { name: ['Site'], height: [0], use: ['Ground'] }
 let id = 0
 
+// Split a face into two triangles and tag each vertex with its feature ID.
 function quad(corners, rgb, shade = 1) {
   const i = ids.length
   indices.push(i,i+1,i+2,i,i+2,i+3)
@@ -18,6 +20,7 @@ function quad(corners, rgb, shade = 1) {
   }
 }
 
+// Build a roof and four shaded walls in local metres.
 function box(x,y,z,w,d,h,c) {
   const base = [[x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z]]
   const top = base.map(([a,b]) => [a,b,z+h])
@@ -39,6 +42,7 @@ for (let a=-3;a<=3;a++) for(let b=-3;b<=3;b++) {
     const floors = 2+Math.floor(random()**2 * 44 / (1+(a*a+b*b)*.32))
     const h=floors*4
     id++
+    // Use one metadata row per building, shared by its walls, roof and details.
     properties.name.push('Building '+String(id).padStart(3,'0'))
     properties.height.push(h)
     properties.use.push(floors>10?'Office':'Residential')
@@ -56,6 +60,7 @@ for (let a=-3;a<=3;a++) for(let b=-3;b<=3;b++) {
 // Pack one batched 3D Tiles 1.0 model with a per-vertex feature ID.
 const chunks=[], bufferViews=[], accessors=[]
 let offset=0
+// Record where an array lives in the binary buffer and how glTF should read it.
 function attribute(array, type, componentType, bounds={}) {
   chunks.push(Buffer.from(array.buffer))
   bufferViews.push({buffer:0,byteOffset:offset,byteLength:array.byteLength})
@@ -67,10 +72,12 @@ attribute(new Float32Array(positions),'VEC3',5126,{min:[-320,-12,-320],max:[320,
 attribute(new Float32Array(colors),'VEC3',5126)
 attribute(new Float32Array(ids),'SCALAR',5126)
 attribute(new Uint32Array(indices),'SCALAR',5125)
+// Pad each JSON section so the next block starts on an eight-byte boundary.
 const json=(data,start=0)=>{
   const s=JSON.stringify(data)
   return Buffer.from(s+' '.repeat((8-(s.length+start)%8)%8))
 }
+// Pack header fields into unsigned 32-bit integers.
 const u32=(...values)=>Buffer.from(new Uint32Array(values).buffer)
 const model=json({
   asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
@@ -85,6 +92,7 @@ const features=json({BATCH_LENGTH:id+1},28), batch=json(properties)
 const size=28+features.length+batch.length+glb.length
 writeFileSync('public/district/site.b3dm',Buffer.concat([Buffer.from('b3dm'),
   u32(1,size,features.length,0,batch.length,0),features,batch,glb]))
+// Anchor the local district axes to a geographic point on Earth.
 const frame=Transforms.eastNorthUpToFixedFrame(Cartesian3.fromDegrees(-122.4,37.79))
 writeFileSync('public/district/tileset.json',JSON.stringify({
   asset:{version:'1.0'},geometricError:650,

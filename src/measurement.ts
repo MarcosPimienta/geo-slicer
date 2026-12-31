@@ -11,14 +11,17 @@ export type Measurement = {
   rise: number
 }
 
+/** Compute straight-line distance in metres and signed height change along local up. */
 export function measure(id: number, start: Cartesian3, end: Cartesian3, worldToSite: Matrix4): Measurement {
   const delta = Cartesian3.subtract(end, start, new Cartesian3())
+  // Rotate the displacement into the site frame. A vector ignores translation (w = 0).
   const local = Matrix4.multiplyByPointAsVector(worldToSite, delta, new Cartesian3())
   return { id, start, end, distance: Cartesian3.distance(start, end), rise: local.z }
 }
 
 type Endpoint = 'start' | 'end'
 
+/** Recalculate one endpoint while preserving the pin ID and rejecting gaps under 1 cm. */
 export function moveAnchor(pin: Measurement, endpoint: Endpoint, point: Cartesian3, inverse: Matrix4) {
   const start = endpoint === 'start' ? point : pin.start
   const end = endpoint === 'end' ? point : pin.end
@@ -33,13 +36,16 @@ export type MeasurementState = {
   error?: string
 }
 
+/** Share one click handler between inspection and measurement, with a separate preview canvas. */
 export function attachMeasurement(
   viewer: Viewer, tiles: Cesium3DTileset, overlay: HTMLCanvasElement,
   publish: (state: MeasurementState) => void, setMeasuring: (active: boolean) => void,
   inspection: { inspect: (position: Cartesian2) => void; clear: () => void },
 ) {
   const { scene } = viewer
+  // A separate canvas keeps lines and text out of Cesium's depth buffer.
   const context = overlay.getContext('2d')!
+  // Invert the site transform once to convert Earth-fixed coordinates back to local metres.
   const worldToSite = Matrix4.inverseTransformation(tiles.root.transform, new Matrix4())
   const handler = new ScreenSpaceEventHandler(scene.canvas)
   // Use opaque depth only. The translucent clipping guide must never be an endpoint.
@@ -55,6 +61,7 @@ export function attachMeasurement(
   let candidate: Measurement | undefined
   const canvas = scene.canvas
 
+  // Send tool state and pins to React. Pointer previews stay inside this controller.
   function sync(error?: string) {
     publish({
       mode: !scene.pickPositionSupported ? 'unavailable' : !active ? 'off' : start ? 'end' : 'start',
@@ -63,12 +70,14 @@ export function attachMeasurement(
     scene.requestRender()
   }
 
+  // Discard the unfinished segment and its scheduled preview.
   function cancelDraft() {
     cancelAnimationFrame(pending)
     pending = 0
     start = preview = undefined
   }
 
+  // Switch tools without losing completed measurements.
   function toggle() {
     if (drag) finishDrag()
     cancelDraft()
@@ -77,12 +86,14 @@ export function attachMeasurement(
     sync()
   }
 
+  // Reconstruct a world point from pixel depth and reject hits outside the district bounds.
   function surface(position: Cartesian2) {
     const point = scene.pickPosition(position)
     const bounds = tiles.boundingSphere
     if (point && Cartesian3.distance(point, bounds.center) <= bounds.radius) return point
   }
 
+  // Route each click to inspection or use two successive picks to pin a segment.
   function click({ position }: { position: Cartesian2 }) {
     if (!active) return inspection.inspect(position)
     const point = surface(position)
@@ -100,6 +111,7 @@ export function attachMeasurement(
   }
 
   const cursor = new Cartesian2()
+  // Preview the segment from the first anchor to the latest pointer position.
   function move({ endPosition }: { endPosition: Cartesian2 }) {
     if (!start) return
     // Cesium reuses event objects. Keep the newest coordinates for one depth read per frame.
@@ -114,6 +126,7 @@ export function attachMeasurement(
     })
   }
 
+  // Cancel the current interaction before exiting a tool or clearing selection.
   function escape(event: KeyboardEvent) {
     if (drag && event.key === 'Escape') return finishDrag()
     if (event.key !== 'Escape') return
@@ -124,16 +137,18 @@ export function attachMeasurement(
     } else toggle()
   }
 
-  // A separate canvas keeps lines and text out of Cesium's depth buffer.
+  // Project a world anchor into screen pixels using the current camera.
   function project(point: Cartesian3) {
     return SceneTransforms.worldToWindowCoordinates(scene, point)
   }
 
+  // Convert browser coordinates to pixels relative to the viewer.
   function pointerPosition(event: PointerEvent) {
     const rect = canvas.getBoundingClientRect()
     return new Cartesian2(event.clientX - rect.left, event.clientY - rect.top)
   }
 
+  // Find the nearest projected anchor within the grab radius.
   function hit(position: Cartesian2, radius: number) {
     let nearest: { pin: Measurement; endpoint: Endpoint } | undefined
     for (const pin of pins) {
@@ -157,7 +172,8 @@ export function attachMeasurement(
     const target = hit(origin, event.pointerType === 'touch' ? 20 : 10)
     if (!target) return
     event.stopImmediatePropagation()
-    event.preventDefault()
+    event.preventDefault() // Suppress the browser's default pointer behavior.
+    // Keep receiving drag events even when the pointer leaves the canvas.
     canvas.setPointerCapture(event.pointerId)
     drag = { ...target, origin, pointer: event.pointerId }
     canvas.style.cursor = 'grabbing'
@@ -165,6 +181,7 @@ export function attachMeasurement(
     sync()
   }
 
+  // Ignore tiny movements and drops outside the canvas or off the model.
   function replacement(position: Cartesian2) {
     if (!drag || Cartesian2.distance(drag.origin, position) < 2) return
     if (position.x < 0 || position.y < 0 || position.x >= canvas.clientWidth || position.y >= canvas.clientHeight) return
@@ -172,6 +189,7 @@ export function attachMeasurement(
     if (point) return moveAnchor(drag.pin, drag.endpoint, point, worldToSite)
   }
 
+  // Show a grab cursor on hover and preview edits without changing the saved pin.
   function pointerMove(event: PointerEvent) {
     if (!drag) {
       if (!event.buttons) canvas.style.cursor = !start && hit(pointerPosition(event), 10) ? 'grab' : ''
@@ -188,6 +206,7 @@ export function attachMeasurement(
     })
   }
 
+  // Release pointer capture and discard any uncommitted preview.
   function finishDrag() {
     if (!drag) return
     const { pointer } = drag
@@ -200,6 +219,7 @@ export function attachMeasurement(
     sync()
   }
 
+  // Commit only a valid drop, leaving the original pin intact on a miss.
   function up(event: PointerEvent) {
     if (!drag || drag.pointer !== event.pointerId) return
     event.stopImmediatePropagation()
@@ -208,6 +228,7 @@ export function attachMeasurement(
     finishDrag()
   }
 
+  // Mark an editable endpoint on the overlay.
   function dot(point: Cartesian2) {
     context.beginPath()
     context.arc(point.x, point.y, 5, 0, 2 * Math.PI)
@@ -217,6 +238,7 @@ export function attachMeasurement(
     context.stroke()
   }
 
+  // Draw a segment and label, including the live height change during a drag.
   function drawLine(pin: Measurement) {
     const a = project(pin.start)
     const b = project(pin.end)
@@ -250,6 +272,7 @@ export function attachMeasurement(
     context.fillText(text, x, y + 5)
   }
 
+  // Redraw pins and previews at the display’s pixel density after each Cesium frame.
   function draw() {
     const scale = window.devicePixelRatio
     const width = overlay.clientWidth
@@ -273,6 +296,7 @@ export function attachMeasurement(
   handler.setInputAction(click, ScreenSpaceEventType.LEFT_CLICK)
   handler.setInputAction(move, ScreenSpaceEventType.MOUSE_MOVE)
   const listeners = new AbortController()
+  // One abort removes all browser listeners registered with this signal.
   const capture = { capture: true, signal: listeners.signal }
   canvas.addEventListener('pointerdown', down, capture)
   canvas.addEventListener('pointermove', pointerMove, capture)
@@ -286,11 +310,13 @@ export function attachMeasurement(
 
   return {
     toggle,
+    // Remove one pin by ID or clear all pins when no ID is supplied.
     remove(id?: number) {
       if (drag) finishDrag()
       pins = id === undefined ? [] : pins.filter(pin => pin.id !== id)
       sync()
     },
+    // Cancel pending work and detach both Cesium and browser listeners.
     destroy() {
       cancelDraft()
       unsubscribe()
